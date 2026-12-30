@@ -1,0 +1,956 @@
+<!doctype html>
+<html lang="es">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title>Geovisualizador urbano de Machala: sector Rosa Serrano</title>
+        <meta name="description" content="Atlas interactivo del sector Rosa Serrano, Machala: riesgo de anegamiento, relieve, camino al hospital, escuelas, parques, población, uso del suelo y cuenca.">
+        <meta name="author" content="Edwin Ufredo Castillo Orellana; Dayron Alessandro Armijos Luna">
+        <meta name="theme-color" content="#FFFFFF">
+        <link rel="icon" href="atlas/icono.svg">
+        <link rel="stylesheet" href="atlas/letra.css">
+        <link rel="stylesheet" href="atlas/atlas.css">
+    </head>
+    <body>
+        <div id="map" aria-label="Mapa del sector Rosa Serrano"></div>
+        <header id="barra">
+            <img src="atlas/utmach.png" alt="Universidad Técnica de Machala"><img src="atlas/fic.png" alt="Facultad de Ingeniería Civil" class="fic">
+            <div class="rotulo"><h1>Sector Rosa Serrano</h1><p>Geovisualizador urbano de Machala</p></div>
+            <form id="busca" role="search" autocomplete="off"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Buscar calle o lugar" aria-label="Buscar calle o lugar"><ul id="halla" hidden></ul></form>
+            <button id="b-est" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Estadísticas</button>
+            <button id="b-busca" class="ico" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+            <button id="b-info" class="ico" aria-label="Acerca del proyecto"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg></button>
+        </header>
+        <nav id="mandos" aria-label="Controles del mapa">
+            <button id="b-mas" class="ico" aria-label="Acercar"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button id="b-menos" class="ico" aria-label="Alejar"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+            <button id="b-todo" class="ico" aria-label="Ver todo el sector"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+            <button id="b-capas" class="ico" aria-label="Capas" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="m12 4 8.5 4.5L12 13 3.5 8.5ZM3.5 12.5 12 17l8.5-4.5M3.5 16.5 12 21l8.5-4.5"/></svg></button>
+        </nav>
+        <div id="capas" class="caja" hidden><h2>Capas</h2><div id="lista"></div></div>
+        <section id="tema" class="caja" aria-live="polite">
+            <button id="b-sube" aria-expanded="false" aria-label="Ver más datos del tema"><i></i></button>
+            <div class="cab"><h2 id="tit"></h2><p class="cifra"><b id="cifra"></b><span id="que"></span></p><button id="b-est2"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Estadísticas</button></div>
+            <div class="mas"><div id="agua" class="doble" hidden><button data-a="0">Sin lluvia</button><button data-a="1">Calles con agua</button></div>
+            <p id="txt"></p><h3 id="pie"></h3><ul id="clases"></ul><p id="fu"></p></div>
+        </section>
+        <aside id="ficha" class="caja" hidden aria-live="polite"></aside>
+        <aside id="est" class="caja" hidden aria-label="Estadísticas">
+            <header><h2>Estadísticas</h2><div class="doble"><button data-e="tema"></button><button data-e="sector">Todo el sector</button></div><button class="ico x" aria-label="Cerrar estadísticas"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+            <div id="graf"></div>
+        </aside>
+        <nav id="tira" aria-label="Temas del atlas"></nav>
+        <dialog id="info"><button class="ico cierra" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            <h2>Acerca del proyecto</h2>
+            <div class="pest" role="tablist"><button role="tab" data-p="proy">Proyecto</button><button role="tab" data-p="met">Cómo se hizo</button><button role="tab" data-p="fue">Fuentes</button><button role="tab" data-p="lim">Límites</button></div>
+            <div data-h="proy">
+                <p>Atlas del sector Rosa Serrano, en el centro de Machala. Responde tres preguntas: dónde se junta el agua cuando llueve, qué tan lejos quedan el hospital, las escuelas y los parques, y qué pasa con el camino al hospital cuando las calles se llenan de agua.</p>
+                <dl class="dato"><div><dt>Superficie</dt><dd>78,96 ha</dd></div><div><dt>Habitantes</dt><dd>9759, estimados</dd></div><div><dt>Terrenos</dt><dd>918</dd></div><div><dt>Edificios</dt><dd>2523</dd></div></dl>
+                <p>Está en dos parroquias urbanas, Jubones (81 %) y Machala (19 %), separadas por la calle Boyacá. Adentro queda completo el barrio 3 de Noviembre, con 27 manzanas y unos 3266 habitantes. Se fundó en 1969, donde antes había bananeras.</p>
+                <p>El límite va por Buenavista, avenida Sucre, Guayas y avenida Carlos Verdaguer Coello. El canal El Macho, que recibe el agua de la zona, pasa a 498 m.</p>
+                <h3>Autores</h3><ul class="autores"><li><b>Edwin Ufredo Castillo Orellana</b><span>Rol A, analista geoespacial</span></li><li><b>Dayron Alessandro Armijos Luna</b><span>Rol B, cartógrafo web</span></li></ul><p>Docente: Dr. Carlos E. Sánchez-Mendieta<br>Geomática, Facultad de Ingeniería Civil, Universidad Técnica de Machala, enero de 2027.</p>
+                <h3>Cómo se usa</h3><p>Los mapitas de abajo cambian el tema. Al tocar un terreno, una calle o un lugar salen sus datos. Al tocar una clase en la tarjeta, el mapa la deja sola. En Hospital, el botón «Calles con agua» compara el camino.</p>
+            </div>
+            <div data-h="met" hidden><table><tbody>
+                <tr><th>Terrenos</th><td>Cada manzana se dividió con líneas rectas que siguen los bordes de techo y dan a la calle, porque no hay un catastro público para descargar.</td></tr>
+                <tr><th>Riesgo</th><td>Alto: da a un tramo que la prensa reportó con agua, o está en el tercio más bajo (menos de 8,46 m) y da a una calle nombrada. Medio: cumple una sola condición. Bajo: ninguna.</td></tr>
+                <tr><th>Habitantes</th><td>La población de cada sector del censo se repartió entre sus edificios según su superficie.</td></tr>
+                <tr><th>Hospital</th><td>Camino más corto por las calles hasta la puerta de emergencia. Con agua, avanzar por una calle anegada cuesta cuatro veces más y cruzarla no suma.</td></tr>
+                <tr><th>Escuelas y parques</th><td>Distancia en línea recta, como pide la guía del curso: 500 m a una escuela y 300 m a un parque de media hectárea o más. También se midió por las calles.</td></tr>
+                <tr><th>Vegetación</th><td>Se clasificó la mediana de 16 imágenes del satélite Sentinel-2 de 2026 y se midió qué parte de cada manzana tiene plantas. Se comprobó con 50 puntos leídos en la foto: acierta en el 94,7 % del sector. Una clasificación supervisada dio casi lo mismo: 95,3 %.</td></tr>
+                <tr><th>Cuenca</th><td>Se trazó con dos modelos de elevación hasta el punto donde el canal sale del sector, para ver cuánto cambia.</td></tr>
+                <tr><th>Programas</th><td>QGIS para el análisis y los mapas; Qgis2web y Leaflet para esta página. Coordenadas WGS 84 / UTM 17 Sur (EPSG:32717).</td></tr></tbody></table></div>
+            <div data-h="fue" hidden><table><thead><tr><th>Dato</th><th>Fuente</th></tr></thead><tbody>
+                <tr><td>Uso del suelo</td><td>Levantamiento propio (2026); lectura de Esri World Imagery y OpenStreetMap donde no se levantó</td></tr>
+                <tr><td>Calles, parques y escuelas</td><td>© colaboradores de OpenStreetMap (2026)</td></tr><tr><td>Edificios</td><td>Overture Maps Foundation (2026)</td></tr><tr><td>Población</td><td>INEC, Censo de Población y Vivienda 2022</td></tr>
+                <tr><td>Altura del terreno</td><td>FABDEM V1-2 (Hawker et al., 2022)</td></tr><tr><td>Contraste del relieve</td><td>ANADEM (Laipelt et al., 2024) y Copernicus DEM</td></tr><tr><td>Vegetación</td><td>Copernicus Sentinel-2 L2A, 16 fechas de 2026</td></tr>
+                <tr><td>Hospital</td><td>Ministerio de Salud Pública</td></tr><tr><td>Calles con agua</td><td>Extra (2 de febrero, 8 de junio y 7 de diciembre de 2026) y El Telégrafo (5 de abril de 2015)</td></tr><tr><td>Parroquias</td><td>Consejo Nacional Electoral, circunscripciones urbanas 2027</td></tr><tr><td>Barrio 3 de Noviembre</td><td>Diario Correo (2018 y 2021). No es un límite legal</td></tr><tr><td>Imagen satelital</td><td>Esri, Vantor, Earthstar Geographics</td></tr></tbody></table></div>
+            <div data-h="lim" hidden><ul class="lista">
+                <li>El riesgo reúne indicios, no es una simulación del agua. Coincide con el riesgo levantado en el 69,8 % de los terrenos.</li><li>Los terrenos son aproximados: no reemplazan al catastro municipal.</li><li>El uso de la parte que no se levantó se leyó en la imagen y no se comprobó en la calle.</li><li>El modelo de elevación tiene celdas de 30 m: no ve veredas ni sumideros.</li><li>La prensa cuenta lo que alguien vio. Una calle sin reporte no es una calle sin agua.</li><li>El mapa de vegetación exagera el verde: de 25 puntos con plantas, en la foto lo eran 8. Sirve para comparar manzanas.</li><li>Los habitantes por lote son una estimación, no un conteo.</li></ul></div>
+        </dialog>
+
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="data/Cuencadelcanal_1.js"></script>
+        <script src="data/Cauceprincipal_2.js"></script>
+        <script src="data/Alturadelterreno_3.js"></script>
+        <script src="data/Vegetacionpormanzana_4.js"></script>
+        <script src="data/Parques_5.js"></script>
+        <script src="data/Terrenos_6.js"></script>
+        <script src="data/Edificios_7.js"></script>
+        <script src="data/Redvial_8.js"></script>
+        <script src="data/Curvasdenivel_9.js"></script>
+        <script src="data/Radiosdeservicio_10.js"></script>
+        <script src="data/Callesanegadas_11.js"></script>
+        <script src="data/CanalElMacho_12.js"></script>
+        <script src="data/Parroquiasybarrio_13.js"></script>
+        <script src="data/Equipamientos_14.js"></script>
+        <script src="data/Areadeestudio_15.js"></script>
+        <script>
+        var map = L.map('map', {preferCanvas:true, 
+            zoomControl:false, maxZoom:20, minZoom:11
+        }).fitBounds([[-3.26209,-79.96121265079451],[-3.2499960000000003,-79.94504434920549]]);
+        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web">Qgis2web</a> · <a href="https://leafletjs.com">Leaflet</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+        }
+        map.createPane('pane_Satelite_0');
+        map.getPane('pane_Satelite_0').style.zIndex = 400;
+        var layer_Satelite_0 = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            pane: 'pane_Satelite_0',
+            opacity: 1.0,
+            attribution: '<a href="https://www.esri.com">Imagen: Esri, Vantor, Earthstar Geographics</a>',
+            minZoom: 11,
+            maxZoom: 20,
+            minNativeZoom: 0,
+            maxNativeZoom: 18
+        });
+        layer_Satelite_0;
+        function pop_Cuencadelcanal_1(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Cuencadelcanal_1_0(feature) {
+            switch(String(feature.properties['modelo'])) {
+                case 'ANADEM (terreno)':
+                    return {
+                pane: 'pane_Cuencadelcanal_1',
+                opacity: 1,
+                color: 'rgba(124,58,237,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(124,58,237,0.14901960784313725)',
+                interactive: false,
+            }
+                    break;
+                case 'FABDEM (terreno)':
+                    return {
+                pane: 'pane_Cuencadelcanal_1',
+                opacity: 1,
+                color: 'rgba(224,138,0,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(224,138,0,0.14901960784313725)',
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Cuencadelcanal_1');
+        map.getPane('pane_Cuencadelcanal_1').style.zIndex = 401;
+        map.getPane('pane_Cuencadelcanal_1').style['mix-blend-mode'] = 'normal';
+        var layer_Cuencadelcanal_1 = new L.geoJson(json_Cuencadelcanal_1, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Cuencadelcanal_1',
+            layerName: 'layer_Cuencadelcanal_1',
+            pane: 'pane_Cuencadelcanal_1',
+            style: style_Cuencadelcanal_1_0,
+        });
+        bounds_group.addLayer(layer_Cuencadelcanal_1);
+        function pop_Cauceprincipal_2(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Cauceprincipal_2_0() {
+            return {
+                pane: 'pane_Cauceprincipal_2',
+                opacity: 1,
+                color: 'rgba(0,119,200,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 4.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Cauceprincipal_2');
+        map.getPane('pane_Cauceprincipal_2').style.zIndex = 402;
+        map.getPane('pane_Cauceprincipal_2').style['mix-blend-mode'] = 'normal';
+        var layer_Cauceprincipal_2 = new L.geoJson(json_Cauceprincipal_2, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Cauceprincipal_2',
+            layerName: 'layer_Cauceprincipal_2',
+            pane: 'pane_Cauceprincipal_2',
+            style: style_Cauceprincipal_2_0,
+        });
+        bounds_group.addLayer(layer_Cauceprincipal_2);
+        function pop_Alturadelterreno_3(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Alturadelterreno_3_0(feature) {
+            switch(String(feature.properties['n'])) {
+                case 'Menos de 8 m':
+                    return {
+                pane: 'pane_Alturadelterreno_3',
+                opacity: 1,
+                color: 'rgba(44,90,160,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(44,90,160,0.8509803921568627)',
+                interactive: false,
+            }
+                    break;
+                case '8 a 8,5 m':
+                    return {
+                pane: 'pane_Alturadelterreno_3',
+                opacity: 1,
+                color: 'rgba(127,178,219,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(127,178,219,0.8509803921568627)',
+                interactive: false,
+            }
+                    break;
+                case '8,5 a 9 m':
+                    return {
+                pane: 'pane_Alturadelterreno_3',
+                opacity: 1,
+                color: 'rgba(213,232,242,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(213,232,242,0.8509803921568627)',
+                interactive: false,
+            }
+                    break;
+                case '9 a 10 m':
+                    return {
+                pane: 'pane_Alturadelterreno_3',
+                opacity: 1,
+                color: 'rgba(247,227,181,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(247,227,181,0.8509803921568627)',
+                interactive: false,
+            }
+                    break;
+                case '10 a 11 m':
+                    return {
+                pane: 'pane_Alturadelterreno_3',
+                opacity: 1,
+                color: 'rgba(223,167,101,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(223,167,101,0.8509803921568627)',
+                interactive: false,
+            }
+                    break;
+                case 'Más de 11 m':
+                    return {
+                pane: 'pane_Alturadelterreno_3',
+                opacity: 1,
+                color: 'rgba(168,98,47,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(168,98,47,0.8509803921568627)',
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Alturadelterreno_3');
+        map.getPane('pane_Alturadelterreno_3').style.zIndex = 403;
+        map.getPane('pane_Alturadelterreno_3').style['mix-blend-mode'] = 'normal';
+        var layer_Alturadelterreno_3 = new L.geoJson(json_Alturadelterreno_3, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Alturadelterreno_3',
+            layerName: 'layer_Alturadelterreno_3',
+            pane: 'pane_Alturadelterreno_3',
+            style: style_Alturadelterreno_3_0,
+        });
+        bounds_group.addLayer(layer_Alturadelterreno_3);
+        function pop_Vegetacionpormanzana_4(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Vegetacionpormanzana_4_0() {
+            return {
+                pane: 'pane_Vegetacionpormanzana_4',
+                opacity: 1,
+                color: 'rgba(255,255,255,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(207,224,168,0.8)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Vegetacionpormanzana_4');
+        map.getPane('pane_Vegetacionpormanzana_4').style.zIndex = 404;
+        map.getPane('pane_Vegetacionpormanzana_4').style['mix-blend-mode'] = 'normal';
+        var layer_Vegetacionpormanzana_4 = new L.geoJson(json_Vegetacionpormanzana_4, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Vegetacionpormanzana_4',
+            layerName: 'layer_Vegetacionpormanzana_4',
+            pane: 'pane_Vegetacionpormanzana_4',
+            style: style_Vegetacionpormanzana_4_0,
+        });
+        bounds_group.addLayer(layer_Vegetacionpormanzana_4);
+        function pop_Parques_5(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Parques_5_0() {
+            return {
+                pane: 'pane_Parques_5',
+                opacity: 1,
+                color: 'rgba(15,90,40,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(31,163,74,0.6)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Parques_5');
+        map.getPane('pane_Parques_5').style.zIndex = 405;
+        map.getPane('pane_Parques_5').style['mix-blend-mode'] = 'normal';
+        var layer_Parques_5 = new L.geoJson(json_Parques_5, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Parques_5',
+            layerName: 'layer_Parques_5',
+            pane: 'pane_Parques_5',
+            style: style_Parques_5_0,
+        });
+        bounds_group.addLayer(layer_Parques_5);
+        map.addLayer(layer_Parques_5);
+        function pop_Terrenos_6(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Terrenos_6_0(feature) {
+            switch(String(feature.properties['riesgo'])) {
+                case 'Alto':
+                    return {
+                pane: 'pane_Terrenos_6',
+                opacity: 1,
+                color: 'rgba(255,255,255,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(194,24,122,0.8)',
+                interactive: false,
+            }
+                    break;
+                case 'Medio':
+                    return {
+                pane: 'pane_Terrenos_6',
+                opacity: 1,
+                color: 'rgba(255,255,255,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(238,127,180,0.8)',
+                interactive: false,
+            }
+                    break;
+                case 'Bajo':
+                    return {
+                pane: 'pane_Terrenos_6',
+                opacity: 1,
+                color: 'rgba(255,255,255,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(223,221,252,0.8)',
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Terrenos_6');
+        map.getPane('pane_Terrenos_6').style.zIndex = 406;
+        map.getPane('pane_Terrenos_6').style['mix-blend-mode'] = 'normal';
+        var layer_Terrenos_6 = new L.geoJson(json_Terrenos_6, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Terrenos_6',
+            layerName: 'layer_Terrenos_6',
+            pane: 'pane_Terrenos_6',
+            style: style_Terrenos_6_0,
+        });
+        bounds_group.addLayer(layer_Terrenos_6);
+        map.addLayer(layer_Terrenos_6);
+        function pop_Edificios_7(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Edificios_7_0() {
+            return {
+                pane: 'pane_Edificios_7',
+                opacity: 1,
+                color: 'rgba(30,27,58,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(30,27,58,0.1803921568627451)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Edificios_7');
+        map.getPane('pane_Edificios_7').style.zIndex = 407;
+        map.getPane('pane_Edificios_7').style['mix-blend-mode'] = 'normal';
+        var layer_Edificios_7 = new L.geoJson(json_Edificios_7, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Edificios_7',
+            layerName: 'layer_Edificios_7',
+            pane: 'pane_Edificios_7',
+            style: style_Edificios_7_0,
+        });
+        bounds_group.addLayer(layer_Edificios_7);
+        function pop_Redvial_8(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Redvial_8_0(feature) {
+            switch(String(feature.properties['tipo_via'])) {
+                case 'Colectora':
+                    return {
+                pane: 'pane_Redvial_8',
+                opacity: 1,
+                color: 'rgba(246,196,69,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 3.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'Local':
+                    return {
+                pane: 'pane_Redvial_8',
+                opacity: 1,
+                color: 'rgba(138,138,138,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Redvial_8');
+        map.getPane('pane_Redvial_8').style.zIndex = 408;
+        map.getPane('pane_Redvial_8').style['mix-blend-mode'] = 'normal';
+        var layer_Redvial_8 = new L.geoJson(json_Redvial_8, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Redvial_8',
+            layerName: 'layer_Redvial_8',
+            pane: 'pane_Redvial_8',
+            style: style_Redvial_8_0,
+        });
+        bounds_group.addLayer(layer_Redvial_8);
+        function pop_Curvasdenivel_9(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Curvasdenivel_9_0() {
+            return {
+                pane: 'pane_Curvasdenivel_9',
+                opacity: 1,
+                color: 'rgba(123,75,42,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 1.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Curvasdenivel_9');
+        map.getPane('pane_Curvasdenivel_9').style.zIndex = 409;
+        map.getPane('pane_Curvasdenivel_9').style['mix-blend-mode'] = 'normal';
+        var layer_Curvasdenivel_9 = new L.geoJson(json_Curvasdenivel_9, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Curvasdenivel_9',
+            layerName: 'layer_Curvasdenivel_9',
+            pane: 'pane_Curvasdenivel_9',
+            style: style_Curvasdenivel_9_0,
+        });
+        bounds_group.addLayer(layer_Curvasdenivel_9);
+        function pop_Radiosdeservicio_10(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Radiosdeservicio_10_0() {
+            return {
+                pane: 'pane_Radiosdeservicio_10',
+                opacity: 1,
+                color: 'rgba(10,111,214,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(10,111,214,0.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Radiosdeservicio_10');
+        map.getPane('pane_Radiosdeservicio_10').style.zIndex = 410;
+        map.getPane('pane_Radiosdeservicio_10').style['mix-blend-mode'] = 'normal';
+        var layer_Radiosdeservicio_10 = new L.geoJson(json_Radiosdeservicio_10, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Radiosdeservicio_10',
+            layerName: 'layer_Radiosdeservicio_10',
+            pane: 'pane_Radiosdeservicio_10',
+            style: style_Radiosdeservicio_10_0,
+        });
+        bounds_group.addLayer(layer_Radiosdeservicio_10);
+        function pop_Callesanegadas_11(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Callesanegadas_11_0(feature) {
+            switch(String(feature.properties['precision'])) {
+                case 'Tramo exacto':
+                    return {
+                pane: 'pane_Callesanegadas_11',
+                opacity: 1,
+                color: 'rgba(29,78,216,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 5.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+                case 'Calle nombrada':
+                    return {
+                pane: 'pane_Callesanegadas_11',
+                opacity: 1,
+                color: 'rgba(29,78,216,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Callesanegadas_11');
+        map.getPane('pane_Callesanegadas_11').style.zIndex = 411;
+        map.getPane('pane_Callesanegadas_11').style['mix-blend-mode'] = 'normal';
+        var layer_Callesanegadas_11 = new L.geoJson(json_Callesanegadas_11, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Callesanegadas_11',
+            layerName: 'layer_Callesanegadas_11',
+            pane: 'pane_Callesanegadas_11',
+            style: style_Callesanegadas_11_0,
+        });
+        bounds_group.addLayer(layer_Callesanegadas_11);
+        map.addLayer(layer_Callesanegadas_11);
+        function pop_CanalElMacho_12(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_CanalElMacho_12_0() {
+            return {
+                pane: 'pane_CanalElMacho_12',
+                opacity: 1,
+                color: 'rgba(0,119,200,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 5.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_CanalElMacho_12');
+        map.getPane('pane_CanalElMacho_12').style.zIndex = 412;
+        map.getPane('pane_CanalElMacho_12').style['mix-blend-mode'] = 'normal';
+        var layer_CanalElMacho_12 = new L.geoJson(json_CanalElMacho_12, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_CanalElMacho_12',
+            layerName: 'layer_CanalElMacho_12',
+            pane: 'pane_CanalElMacho_12',
+            style: style_CanalElMacho_12_0,
+        });
+        bounds_group.addLayer(layer_CanalElMacho_12);
+        map.addLayer(layer_CanalElMacho_12);
+        function pop_Parroquiasybarrio_13(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Parroquiasybarrio_13_0() {
+            return {
+                pane: 'pane_Parroquiasybarrio_13',
+                opacity: 1,
+                color: 'rgba(109,40,217,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 3.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(109,40,217,0.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Parroquiasybarrio_13');
+        map.getPane('pane_Parroquiasybarrio_13').style.zIndex = 413;
+        map.getPane('pane_Parroquiasybarrio_13').style['mix-blend-mode'] = 'normal';
+        var layer_Parroquiasybarrio_13 = new L.geoJson(json_Parroquiasybarrio_13, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Parroquiasybarrio_13',
+            layerName: 'layer_Parroquiasybarrio_13',
+            pane: 'pane_Parroquiasybarrio_13',
+            style: style_Parroquiasybarrio_13_0,
+        });
+        bounds_group.addLayer(layer_Parroquiasybarrio_13);
+        function pop_Equipamientos_14(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Equipamientos_14_0(feature) {
+            switch(String(feature.properties['tipo'])) {
+                case 'Salud':
+                    return {
+                pane: 'pane_Equipamientos_14',
+                radius: 6.0,
+                opacity: 1,
+                color: 'rgba(255,255,255,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(216,30,5,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'Educación':
+                    return {
+                pane: 'pane_Equipamientos_14',
+                radius: 6.0,
+                opacity: 1,
+                color: 'rgba(255,255,255,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(10,111,214,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'Culto':
+                    return {
+                pane: 'pane_Equipamientos_14',
+                radius: 6.0,
+                opacity: 1,
+                color: 'rgba(255,255,255,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(78,52,46,1.0)',
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_Equipamientos_14');
+        map.getPane('pane_Equipamientos_14').style.zIndex = 414;
+        map.getPane('pane_Equipamientos_14').style['mix-blend-mode'] = 'normal';
+        var layer_Equipamientos_14 = new L.geoJson(json_Equipamientos_14, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Equipamientos_14',
+            layerName: 'layer_Equipamientos_14',
+            pane: 'pane_Equipamientos_14',
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_Equipamientos_14_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Equipamientos_14);
+        map.addLayer(layer_Equipamientos_14);
+        function pop_Areadeestudio_15(feature, layer) {
+            var popupContent = '<table>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Areadeestudio_15_0() {
+            return {
+                pane: 'pane_Areadeestudio_15',
+                opacity: 1,
+                color: 'rgba(30,27,58,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(30,27,58,0.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Areadeestudio_15');
+        map.getPane('pane_Areadeestudio_15').style.zIndex = 415;
+        map.getPane('pane_Areadeestudio_15').style['mix-blend-mode'] = 'normal';
+        var layer_Areadeestudio_15 = new L.geoJson(json_Areadeestudio_15, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Areadeestudio_15',
+            layerName: 'layer_Areadeestudio_15',
+            pane: 'pane_Areadeestudio_15',
+            style: style_Areadeestudio_15_0,
+        });
+        bounds_group.addLayer(layer_Areadeestudio_15);
+        map.addLayer(layer_Areadeestudio_15);
+        setBounds();
+        </script>        
+        <script src="atlas/datos.js"></script>
+        <script src="atlas/graficos.js"></script>
+        <script src="atlas/atlas.js"></script>
+    </body>
+</html>
