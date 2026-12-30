@@ -51,6 +51,10 @@ const ancho = {}; function nombres() {      // solo se escriben los que no choca
 }
 map.on('moveend zoomend', nombres);
 
+/* sombra suave de lo que cubre cada servicio: va debajo de los terrenos para no cambiarles el color */
+const TONO = {hospital: '#D81E05', escuelas: '#0A6FD6', parques: '#1FA34A'}; map.createPane('sombra').style.zIndex = 402; map.getPane('sombra').style.pointerEvents = 'none';
+const sombra = L.geoJSON(CAPAS.radios.toGeoJSON(), {pane: 'sombra', interactive: false, style: {pane: 'sombra', stroke: false}});
+
 /* pintar */
 const op = {}; function estilos() {
   const v = vista(), s = E.sola, cl = v.clases;
@@ -65,7 +69,8 @@ function capas() {
   const v = VER[E.tema], ciudad = E.tema !== 'cuenca';
   for (const k of ['cuenca', 'cauce', 'altitud', 'manzanas', 'parques', 'terrenos', 'curvas', 'canal']) poner(CAPAS[k], v.includes(k) && !(k === 'canal' && v.includes('cauce')));
   poner(CAPAS.anegadas, ciudad && (E.agua_calles || E.tema === 'riesgo' || (E.tema === 'hospital' && E.agua))); poner(CAPAS.edificios, ciudad && E.edificios); poner(CAPAS.satelite, E.satelite); poner(entorno, !E.satelite);
-  poner(CAPAS.radios, E.radios && E.tema in RADIO); CAPAS.radios.setStyle(f => f.properties.servicio === RADIO[E.tema] ? {fill: false, color: '#1E1B3A', weight: 1.2, dashArray: '3 4', opacity: .8} : {fill: false, opacity: 0});
+  const rd = E.radios && E.tema in RADIO, cr = TONO[E.tema]; poner(CAPAS.radios, rd); CAPAS.radios.setStyle(f => f.properties.servicio === RADIO[E.tema] ? {fill: false, color: E.satelite ? '#FFFFFF' : cr, weight: 1.4, dashArray: '3 4', opacity: .9} : {fill: false, opacity: 0});
+  poner(sombra, rd); sombra.setStyle(f => ({stroke: false, fillColor: cr, fillOpacity: f.properties.servicio === RADIO[E.tema] ? (E.satelite ? .2 : .1) : 0}));
   lugares.forEach(q => poner(q.m, E.lugares && (SITIOS[E.tema] || []).includes(q.p.tipo) && (q.p.donde === 'Dentro del área' || E.tema === 'escuelas') && !(E.tema === 'escuelas' && q.p.nombre.startsWith('Academia')) && (E.tema !== 'hospital' || q.p.nombre === 'Hospital General Teófilo Dávila')));
   CAPAS.division.setStyle(f => f.properties.tipo === 'Barrio' ? {fillColor: '#6D28D9', fillOpacity: .1, color: '#6D28D9', weight: 3.5} : {fill: false, color: '#9A4E1C', weight: 1.7, dashArray: '5 4'}); poner(CAPAS.division, ciudad && E.division); ZON.forEach(m => poner(m, ciudad && E.division));
   CAPAS.limite.setStyle({color: E.satelite ? '#FFFFFF' : '#1E1B3A'}); estilos(); nombres();
